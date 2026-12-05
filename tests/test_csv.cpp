@@ -52,6 +52,45 @@ int main() {
         Table t = parse(in);
         assert(t.headers.empty() && t.rows.empty());
     }
+    {
+        // CRLF line endings
+        std::istringstream in("a,b\r\n1,2\r\n");
+        Table t = parse(in);
+        assert(t.headers.size() == 2);
+        assert(t.rows.size() == 1);
+        assert(t.rows[0][0] == "1" && t.rows[0][1] == "2");
+    }
+    {
+        // lone CR line endings
+        std::istringstream in("a,b\rc,d\r");
+        Table t = parse(in);
+        assert(t.rows.size() == 1);
+        assert(t.rows[0][0] == "c" && t.rows[0][1] == "d");
+    }
+    {
+        // quoted field with an embedded newline
+        std::istringstream in("a,b\n\"line1\nline2\",x\n");
+        Table t = parse(in);
+        assert(t.rows.size() == 1);
+        assert(t.rows[0][0] == "line1\nline2");
+        assert(t.rows[0][1] == "x");
+    }
+    {
+        // writer quotes fields only when necessary
+        Table t;
+        t.headers = {"a", "b"};
+        t.rows = {{"x,y", "q\"r"}};
+        std::ostringstream out;
+        write(t, out);
+        assert(out.str() == "a,b\n\"x,y\",\"q\"\"r\"\n");
+    }
+    {
+        // trailing newline does not create an empty record
+        std::istringstream in("a\n");
+        Table t = parse(in);
+        assert(t.headers.size() == 1);
+        assert(t.rows.empty());
+    }
     std::cout << "all tests passed\n";
     return 0;
 }

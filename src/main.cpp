@@ -32,7 +32,10 @@ static char parseDelimArg(int argc, char** argv, int& i) {
     char d = ',';
     if (i + 1 < argc) {
         std::string v = argv[++i];
-        if (!v.empty()) d = v[0];
+        if (v == "\\t") d = '\t';
+        else if (v == "\\n") d = '\n';
+        else if (v == "\\r") d = '\r';
+        else if (!v.empty()) d = v[0];
     }
     return d;
 }
@@ -97,8 +100,10 @@ int main(int argc, char** argv) {
         int i = 3;
         while (i < argc) {
             std::string a = argv[i];
-            if (a == "-c" || a == "--columns") cols = argv[++i];
-            else if (a == "--delim") delim = parseDelimArg(argc, argv, i);
+            if (a == "-c" || a == "--columns") {
+                if (i + 1 < argc) cols = argv[++i];
+                else { std::cerr << "missing value for " << a << "\n"; return 1; }
+            } else if (a == "--delim") delim = parseDelimArg(argc, argv, i);
             ++i;
         }
         Table t = loadTable(path, delim);
@@ -126,17 +131,34 @@ int main(int argc, char** argv) {
         std::string path = argv[2];
         char delim = ',';
         std::string col, op, val;
+        std::vector<std::string> positional;
         int i = 3;
         while (i < argc) {
             std::string a = argv[i];
-            if (a == "-c" || a == "--column") col = argv[++i];
-            else if (a == "-o" || a == "--op") op = argv[++i];
-            else if (a == "-v" || a == "--value") val = argv[++i];
-            else if (a == "--delim") delim = parseDelimArg(argc, argv, i);
+            if (a == "-c" || a == "--column") {
+                if (i + 1 < argc) col = argv[++i];
+                else { std::cerr << "missing value for " << a << "\n"; return 1; }
+            } else if (a == "-o" || a == "--op") {
+                if (i + 1 < argc) op = argv[++i];
+                else { std::cerr << "missing value for " << a << "\n"; return 1; }
+            } else if (a == "-v" || a == "--value") {
+                if (i + 1 < argc) val = argv[++i];
+                else { std::cerr << "missing value for " << a << "\n"; return 1; }
+            } else if (a == "--delim") delim = parseDelimArg(argc, argv, i);
+            else positional.push_back(a);
             ++i;
         }
-        if (op.empty() && argc >= 6) {
-            col = argv[3]; op = argv[4]; val = argv[5];
+        if (col.empty() && positional.size() >= 3) {
+            col = positional[0];
+            op = positional[1];
+            val = positional[2];
+        } else if (!col.empty() && op.empty() && positional.size() >= 2) {
+            op = positional[0];
+            val = positional[1];
+        } else if (col.empty() && positional.size() >= 3) {
+            col = positional[0];
+            op = positional[1];
+            val = positional[2];
         }
         Table t = loadTable(path, delim);
         int ci = columnIndex(t, col);
@@ -174,8 +196,10 @@ int main(int argc, char** argv) {
         int i = 3;
         while (i < argc) {
             std::string a = argv[i];
-            if (a == "-c" || a == "--column") col = argv[++i];
-            else if (a == "--desc") desc = true;
+            if (a == "-c" || a == "--column") {
+                if (i + 1 < argc) col = argv[++i];
+                else { std::cerr << "missing value for " << a << "\n"; return 1; }
+            } else if (a == "--desc") desc = true;
             else if (a == "--numeric") numeric = true;
             else if (a == "--delim") delim = parseDelimArg(argc, argv, i);
             ++i;
@@ -183,13 +207,16 @@ int main(int argc, char** argv) {
         Table t = loadTable(path, delim);
         int ci = columnIndex(t, col);
         if (ci < 0) { std::cerr << "unknown column: " << col << "\n"; return 2; }
-        std::sort(t.rows.begin(), t.rows.end(), [&](const std::vector<std::string>& a, const std::vector<std::string>& b) {
+        std::stable_sort(t.rows.begin(), t.rows.end(), [&](const std::vector<std::string>& a, const std::vector<std::string>& b) {
             std::string va = (ci < (int)a.size()) ? a[ci] : std::string();
             std::string vb = (ci < (int)b.size()) ? b[ci] : std::string();
-            bool less;
-            if (numeric && isNumber(va) && isNumber(vb)) less = toNumber(va) < toNumber(vb);
-            else less = va < vb;
-            return desc ? !less : less;
+            bool bothNumbers = numeric && isNumber(va) && isNumber(vb);
+            bool less = bothNumbers ? toNumber(va) < toNumber(vb) : va < vb;
+            if (desc) {
+                bool greater = bothNumbers ? toNumber(va) > toNumber(vb) : va > vb;
+                return greater;
+            }
+            return less;
         });
         write(t, std::cout, delim);
         return 0;
@@ -203,8 +230,10 @@ int main(int argc, char** argv) {
         int i = 3;
         while (i < argc) {
             std::string a = argv[i];
-            if (a == "-c" || a == "--column") col = argv[++i];
-            else if (a == "--delim") delim = parseDelimArg(argc, argv, i);
+            if (a == "-c" || a == "--column") {
+                if (i + 1 < argc) col = argv[++i];
+                else { std::cerr << "missing value for " << a << "\n"; return 1; }
+            } else if (a == "--delim") delim = parseDelimArg(argc, argv, i);
             ++i;
         }
         Table t = loadTable(path, delim);

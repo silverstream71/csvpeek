@@ -49,7 +49,17 @@ Table parse(std::istream& in, char delim) {
                 field.clear();
                 fieldHasContent = false;
             } else if (c == '\r') {
-                // skip carriage returns
+                if (i + 1 < data.size() && data[i + 1] == '\n') {
+                    // Skip the CR in a CRLF sequence; LF ends the record.
+                } else {
+                    if (!(record.empty() && field.empty() && !fieldHasContent)) {
+                        record.push_back(field);
+                        records.push_back(record);
+                    }
+                    record.clear();
+                    field.clear();
+                    fieldHasContent = false;
+                }
             } else {
                 field += c;
                 fieldHasContent = true;
