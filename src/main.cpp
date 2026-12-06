@@ -155,15 +155,20 @@ int main(int argc, char** argv) {
         } else if (!col.empty() && op.empty() && positional.size() >= 2) {
             op = positional[0];
             val = positional[1];
-        } else if (col.empty() && positional.size() >= 3) {
-            col = positional[0];
-            op = positional[1];
-            val = positional[2];
+        } else if (!col.empty() && !op.empty() && val.empty() && positional.size() >= 1) {
+            val = positional[0];
         }
         Table t = loadTable(path, delim);
         int ci = columnIndex(t, col);
         if (ci < 0) { std::cerr << "unknown column: " << col << "\n"; return 2; }
         if (op.empty()) { std::cerr << "missing op\n"; usage(); return 1; }
+        static const std::vector<std::string> validOps = {
+            "eq", "ne", "contains", "gt", "lt", "gte", "lte"
+        };
+        if (std::find(validOps.begin(), validOps.end(), op) == validOps.end()) {
+            std::cerr << "unknown op: " << op << "\n";
+            return 2;
+        }
 
         auto match = [&](const std::string& cell) -> bool {
             if (op == "eq") return cell == val;

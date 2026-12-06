@@ -1,4 +1,5 @@
 #include "csvpeek/csv.h"
+#include <cctype>
 #include <cstdio>
 #include <sstream>
 
